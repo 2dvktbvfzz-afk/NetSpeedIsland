@@ -79,6 +79,24 @@ struct ContentView: View {
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.55))
 
+                // 诊断：最后一次采样时间。锁屏一段时间后回来看这里，
+                // 如果时间停了 = 进程被系统挂起；时间在走 = 只是灵动岛被限流
+                VStack(spacing: 4) {
+                    Text("最后采样 \(bridge.lastUpdate)")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.55))
+                    Text("后台状态：\(bridge.lastGap)")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.55))
+                    if !bridge.logPath.isEmpty {
+                        Text(bridge.logPath)
+                            .font(.system(size: 9))
+                            .foregroundStyle(.white.opacity(0.3))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+
                 Spacer()
             }
         }
