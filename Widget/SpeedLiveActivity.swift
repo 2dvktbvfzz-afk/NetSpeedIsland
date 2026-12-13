@@ -19,30 +19,32 @@ struct SpeedLiveActivity: Widget {
 
         } dynamicIsland: { context in
             DynamicIsland {
-                // 展开态
+                // 展开态：左"下载"、右"上传"，底部两条满宽进度条
                 DynamicIslandExpandedRegion(.leading) {
-                    metric(icon: "arrow.down",
-                           value: context.state.down,
-                           tint: .cyan)
-                        .padding(.leading, 4)
+                    VStack(alignment: .leading, spacing: 3) {
+                        label("下载", icon: "arrow.down", tint: .cyan)
+                        Text(context.state.down)
+                            .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.leading, 2)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    metric(icon: "arrow.up",
-                           value: context.state.up,
-                           tint: .orange)
-                        .padding(.trailing, 4)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    Text("实时网速")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.65))
+                    VStack(alignment: .trailing, spacing: 3) {
+                        label("上传", icon: "arrow.up", tint: .orange)
+                        Text(context.state.up)
+                            .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.trailing, 2)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 10) {
+                    VStack(spacing: 5) {
                         speedBar(value: context.state.downValue, tint: .cyan)
                         speedBar(value: context.state.upValue, tint: .orange)
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 2)
                 }
             } compactLeading: {
                 // 紧凑态（左侧）：下载，尽量窄
@@ -79,16 +81,14 @@ struct SpeedLiveActivity: Widget {
 
     // MARK: - 小组件
 
-    private func metric(icon: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(tint)
-                Text(value)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.white)
-            }
+    private func label(_ text: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon)
+                .font(.system(size: 8, weight: .heavy))
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
         }
     }
 
@@ -99,11 +99,12 @@ struct SpeedLiveActivity: Widget {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.12))
                 Capsule()
-                    .fill(tint.opacity(0.9))
+                    .fill(LinearGradient(colors: [tint.opacity(0.95), tint.opacity(0.6)],
+                                         startPoint: .leading, endPoint: .trailing))
                     .frame(width: geo.size.width * ratio)
             }
         }
-        .frame(height: 5)
+        .frame(height: 4)
     }
 
     /// 紧凑显示，最多 4 个字符：0 / 950 / 9.9K / 512K / 2.3M / 120M
@@ -132,20 +133,31 @@ struct LockScreenView: View {
     let context: ActivityViewContext<SpeedActivityAttributes>
 
     var body: some View {
-        HStack(spacing: 18) {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.down")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.cyan)
-                Text(context.state.down)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 16) {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.cyan)
+                    Text(context.state.down)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                }
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.orange)
+                    Text(context.state.up)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                }
+                Spacer(minLength: 0)
             }
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.orange)
-                Text(context.state.up)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
+            HStack(spacing: 4) {
+                Capsule().fill(Color.cyan.opacity(0.85))
+                    .frame(width: min(120, 4 + context.state.downValue / (1024 * 1024) * 12), height: 3)
+                    .frame(maxWidth: 120)
+                Capsule().fill(Color.orange.opacity(0.85))
+                    .frame(width: min(120, 4 + context.state.upValue / (1024 * 1024) * 12), height: 3)
+                Spacer(minLength: 0)
             }
         }
         .foregroundStyle(.white)
