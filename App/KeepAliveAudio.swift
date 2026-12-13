@@ -12,7 +12,8 @@ final class KeepAliveAudio {
     private var player: AVAudioPlayer?
     private var wanted = false
     private var observers: [NSObjectProtocol] = []
-    private let volume: Float = 0.02
+    // 20 Hz 次低频：手机扬声器与普通耳机都发不出，纯信号占位用
+    private let volume: Float = 0.4
 
     init() {
         let center = NotificationCenter.default
@@ -58,11 +59,21 @@ final class KeepAliveAudio {
     func restartIfNeeded() {
         guard wanted else { return }
         do {
-            try AVAudioSession.sharedInstance().setActive(true)
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
             try ensurePlayer()
             if player?.isPlaying != true { player?.play() }
         } catch {
             NSLog("KeepAliveAudio restart failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// 轻量心跳：定时器每轮调用，只做"没在放就补一下"，不做多余操作
+    func tick() {
+        guard wanted else { return }
+        if player?.isPlaying != true {
+            restartIfNeeded()
         }
     }
 
