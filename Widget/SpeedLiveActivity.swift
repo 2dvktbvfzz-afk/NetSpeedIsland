@@ -19,32 +19,24 @@ struct SpeedLiveActivity: Widget {
 
         } dynamicIsland: { context in
             DynamicIsland {
-                // 展开态：左"下载"、右"上传"，底部两条满宽进度条
+                // 展开态：左右两个大数字，去掉进度条
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 4) {
                         label("下载", icon: "arrow.down", tint: .cyan)
                         Text(context.state.down)
-                            .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                            .font(.system(size: 19, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(.white)
                     }
-                    .padding(.leading, 2)
+                    .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 3) {
+                    VStack(alignment: .trailing, spacing: 4) {
                         label("上传", icon: "arrow.up", tint: .orange)
                         Text(context.state.up)
-                            .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                            .font(.system(size: 19, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(.white)
                     }
-                    .padding(.trailing, 2)
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 5) {
-                        speedBar(value: context.state.downValue, tint: .cyan)
-                        speedBar(value: context.state.upValue, tint: .orange)
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 2)
+                    .padding(.trailing, 4)
                 }
             } compactLeading: {
                 // 紧凑态（左侧）：下载，尽量窄
