@@ -1,19 +1,20 @@
 import AVFoundation
 
-/// 后台保活：循环播放一段"人耳听不见"的极低振幅音频。
+/// 后台保活：用 AVAudioEngine 连续输出极低电平的宽带噪声。
 ///
-/// 为什么不用 AVAudioEngine 输出全 0：
-///   iOS 对"长时间纯静音"的进程会判定为没有真正在放音，
-///   后台一锁屏就被挂起 —— 表现就是灵动岛数字停住、回 App 才恢复。
-///   现在改成真实播放一个 ±1LSB 的 WAV（振幅几乎为 0，听不见），
-///   系统会稳定认为是"正在播放音频"，App 就不会被挂起。
+/// 为什么不播放"静音"：
+///   全 0 波形会被 iOS 判定为"没有真正在播放"，App 后台会被挂起。
+///   这里生成 -62 dBFS 左右的白噪声（振幅 0.0008）：
+///     · 能量不为零，系统认定音频会话处于活跃播放状态
+///     · 手机扬声器上完全听不出（比环境噪声低得多）
 final class KeepAliveAudio {
 
-    private var player: AVAudioPlayer?
-    private var wanted = false
+    private let engine = AVAudioEngine()
+    private var node: AVAudioPlayerNode?
     private var observers: [NSObjectProtocol] = []
-    // 20 Hz 次低频：手机扬声器与普通耳机都发不出，纯信号占位用
-    private let volume: Float = 0.4
+    private var wanted = false
+
+    private let amplitude: Float = 0.0008   // ≈ -62 dBFS
 
     init() {
         let center = NotificationCenter.default
@@ -34,13 +35,22 @@ final class KeepAliveAudio {
         ) { [weak self] _ in
             self?.restartIfNeeded()
         })
+        observers.append(center.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine, queue: .main
+        ) { [weak self] _ in
+            self?.restartIfNeeded()
+        })
     }
 
     deinit {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
-    var isPlaying: Bool { player?.isPlaying ?? false }
+    /// 供 UI / 自愈逻辑查询
+    var isPlaying: Bool {
+        engine.isRunning && (node?.isPlaying ?? false)
+    }
 
     func start() {
         wanted = true
@@ -48,52 +58,69 @@ final class KeepAliveAudio {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
-            try ensurePlayer()
-            player?.play()
+            try prepare()
+            if !engine.isRunning { try engine.start() }
+            node?.play()
         } catch {
             NSLog("KeepAliveAudio start failed: \(error.localizedDescription)")
         }
     }
 
-    /// 从后台回到前台、或系统打断结束、或切换输出设备时，重新把播放拉起来
     func restartIfNeeded() {
         guard wanted else { return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
-            try ensurePlayer()
-            if player?.isPlaying != true { player?.play() }
+            try prepare()
+            if !engine.isRunning { try engine.start() }
+            if node?.isPlaying != true { node?.play() }
         } catch {
             NSLog("KeepAliveAudio restart failed: \(error.localizedDescription)")
         }
     }
 
-    /// 轻量心跳：定时器每轮调用，只做"没在放就补一下"，不做多余操作
+    /// 轻量心跳，定时器每轮调用
     func tick() {
         guard wanted else { return }
-        if player?.isPlaying != true {
-            restartIfNeeded()
-        }
+        if !isPlaying { restartIfNeeded() }
     }
 
     func stop() {
         wanted = false
-        player?.stop()
-        player = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        node?.stop()
+        if engine.isRunning { engine.stop() }
+        try? AVAudioSession.sharedInstance()
+            .setActive(false, options: [.notifyOthersOnDeactivation])
     }
 
-    private func ensurePlayer() throws {
-        if player != nil { return }
-        guard let url = Bundle.main.url(forResource: "silence", withExtension: "wav") else {
-            throw NSError(domain: "KeepAliveAudio", code: -1,
-                          userInfo: [NSLocalizedDescriptionKey: "silence.wav missing"])
+    // MARK: - 构建
+
+    private func prepare() throws {
+        if node != nil { return }
+
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
+        let frames = AVAudioFrameCount(44_100 * 2)   // 2 秒，循环播放
+
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else {
+            throw NSError(domain: "KeepAliveAudio", code: -2,
+                          userInfo: [NSLocalizedDescriptionKey: "buffer alloc failed"])
         }
-        let p = try AVAudioPlayer(contentsOf: url)
-        p.numberOfLoops = -1
-        p.volume = volume
-        p.prepareToPlay()
-        player = p
+        buffer.frameLength = frames
+
+        if let channels = buffer.floatChannelData {
+            for c in 0..<Int(format.channelCount) {
+                let p = channels[c]
+                for i in 0..<Int(frames) {
+                    p[i] = amplitude * Float.random(in: -1...1)
+                }
+            }
+        }
+
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        player.scheduleBuffer(buffer, at: nil, options: [.loops], completionHandler: nil)
+        node = player
     }
 }
