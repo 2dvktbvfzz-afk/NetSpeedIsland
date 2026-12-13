@@ -15,6 +15,11 @@ final class SpeedBridge: ObservableObject {
     @Published private(set) var upText = "0 B/s"
     @Published private(set) var isRunning = false
     @Published private(set) var liveActivityState = "未启动"
+    /// 最近一次采样成功的时间，用来判断后台有没有被系统挂起
+    @Published private(set) var lastUpdate = "—"
+    @Published private(set) var logPath = ""
+    /// 上一次 tick 与这次之间的空档；>10 秒说明进程在后台被挂起过
+    @Published private(set) var lastGap = "正常"
 
     private let monitor = SpeedMonitor()
     private let audio = KeepAliveAudio()
@@ -26,6 +31,13 @@ final class SpeedBridge: ObservableObject {
     private var lastUp: Double = 0
     private var lastKey = ""
     private var idleCount = 0
+    private var logCounter = 0
+    private var lastTickTime: Date?
+    private let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f
+    }()
 
     private let busyInterval: TimeInterval = 1.0     // 有流量
     private let idleInterval: TimeInterval = 3.0     // 基本没流量
@@ -113,6 +125,13 @@ final class SpeedBridge: ObservableObject {
     }
 
     private func tick() {
+        let now = Date()
+        if let prev = lastTickTime {
+            let gap = now.timeIntervalSince(prev)
+            if gap > 10 { lastGap = "中断 \(Int(gap)) 秒" }
+        }
+        lastTickTime = now
+
         // 自愈：音频被系统停了就重新拉起来；灵动岛被系统收掉就重新申请
         audio.tick()
         if isRunning, activity == nil {
@@ -123,6 +142,7 @@ final class SpeedBridge: ObservableObject {
 
         let dText = SpeedMonitor.format(down)
         let uText = SpeedMonitor.format(up)
+        markAlive(down: dText, up: uText)
 
         // 主界面：文字变了才刷新
         if dText != downText { downText = dText }
@@ -148,6 +168,26 @@ final class SpeedBridge: ObservableObject {
         } else {
             idleCount = 0
             reschedule(busyInterval)
+        }
+    }
+
+    /// 记录"还活着"的时间点：灵动岛停住时，回 App 看这个值就知道进程有没有被挂起
+    private func markAlive(down: String, up: String) {
+        lastUpdate = clock.string(from: Date())
+        logCounter += 1
+        guard logCounter % 30 == 0 else { return }
+
+        let url = FileManager.default
+            .urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("speed.log")
+        logPath = url.path
+        let line = "\(Date())  \(down)  \(up)\n"
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(line.data(using: .utf8) ?? Data())
+            try? handle.close()
+        } else {
+            try? line.write(to: url, atomically: true, encoding: .utf8)
         }
     }
 
