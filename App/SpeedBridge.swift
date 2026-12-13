@@ -66,6 +66,12 @@ final class SpeedBridge: ObservableObject {
         isRunning ? stop() : start()
     }
 
+    /// 前后台切换时补一次：确保静音音频还在播放，App 才不会被系统挂起
+    func refreshAudio() {
+        guard isRunning else { return }
+        audio.restartIfNeeded()
+    }
+
     // MARK: - Live Activity
 
     private func requestActivity() {
@@ -107,6 +113,14 @@ final class SpeedBridge: ObservableObject {
     }
 
     private func tick() {
+        // 自愈：音频被系统停了就重新拉起来；灵动岛被系统收掉就重新申请
+        if isRunning, !audio.isPlaying {
+            audio.restartIfNeeded()
+        }
+        if isRunning, activity == nil {
+            requestActivity()
+        }
+
         let (down, up) = monitor.sample()
 
         let dText = SpeedMonitor.format(down)
@@ -147,7 +161,7 @@ final class SpeedBridge: ObservableObject {
             sampledAt: Date()
         )
         Task {
-            await current.update(.init(state: state, staleDate: Date().addingTimeInterval(30)))
+            await current.update(.init(state: state, staleDate: Date().addingTimeInterval(300)))
         }
     }
 }
