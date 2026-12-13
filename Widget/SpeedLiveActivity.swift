@@ -45,29 +45,31 @@ struct SpeedLiveActivity: Widget {
                     .padding(.horizontal, 8)
                 }
             } compactLeading: {
-                // 紧凑态（左侧）：下载
-                HStack(spacing: 2) {
+                // 紧凑态（左侧）：下载，尽量窄
+                HStack(spacing: 1) {
                     Image(systemName: "arrow.down")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(.cyan)
-                    Text(short(context.state.down))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                    Text(compact(context.state.downValue))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white)
                 }
+                .fixedSize()
             } compactTrailing: {
-                // 紧凑态（右侧）：上传
-                HStack(spacing: 2) {
+                // 紧凑态（右侧）：上传，尽量窄
+                HStack(spacing: 1) {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(.orange)
-                    Text(short(context.state.up))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                    Text(compact(context.state.upValue))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white)
                 }
+                .fixedSize()
             } minimal: {
                 // 极简态
-                Text(short(context.state.down))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                Text(compact(context.state.downValue))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.cyan)
             }
             .widgetURL(URL(string: "netspeedisland://open"))
@@ -104,13 +106,23 @@ struct SpeedLiveActivity: Widget {
         .frame(height: 5)
     }
 
-    /// "2.31 MB/s" -> "2.31M"
-    private func short(_ text: String) -> String {
-        text.replacingOccurrences(of: "/s", with: "")
-            .replacingOccurrences(of: "KB", with: "K")
-            .replacingOccurrences(of: "MB", with: "M")
-            .replacingOccurrences(of: "GB", with: "G")
-            .replacingOccurrences(of: " ", with: "")
+    /// 紧凑显示，最多 4 个字符：0 / 950 / 9.9K / 512K / 2.3M / 120M
+    private func compact(_ value: Double) -> String {
+        if value < 1024 {
+            return "\(Int(value))"
+        }
+        let kb = value / 1024
+        if kb < 1024 {
+            return "\(Int(kb))K"
+        }
+        let mb = kb / 1024
+        if mb < 10 {
+            return String(format: "%.1fM", mb)
+        }
+        if mb < 1024 {
+            return "\(Int(mb))M"
+        }
+        return "\(Int(mb / 1024))G"
     }
 }
 
