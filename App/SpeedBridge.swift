@@ -115,7 +115,6 @@ final class SpeedBridge: ObservableObject {
     private func tick() {
         // 自愈：音频被系统停了就重新拉起来；灵动岛被系统收掉就重新申请
         audio.tick()
-        }
         if isRunning, activity == nil {
             requestActivity()
         }
