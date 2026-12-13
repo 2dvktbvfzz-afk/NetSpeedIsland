@@ -19,11 +19,42 @@ jobs:
           xcodebuild -version
           xcode-select -p
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen (no Homebrew)
+        run: |
+          set -uo pipefail
+          ROOT="$PWD"
+          GEN=""
+
+          # 方案 A：官方预编译包
+          if curl -fL --retry 3 -o "$ROOT/xcodegen.zip" \
+               https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip; then
+            unzip -o -q "$ROOT/xcodegen.zip" -d "$ROOT/xg" || true
+            CAND="$(find "$ROOT/xg" -name xcodegen -type f 2>/dev/null | head -1)"
+            if [ -n "$CAND" ]; then
+              chmod +x "$CAND"
+              if "$CAND" --version; then GEN="$CAND"; fi
+            fi
+          fi
+
+          # 方案 B：源码编译
+          if [ -z "$GEN" ]; then
+            echo "预编译包不可用，改为源码编译"
+            rm -rf "$ROOT/xgsrc"
+            git clone --depth 1 https://github.com/yonaskolb/XcodeGen.git "$ROOT/xgsrc"
+            cd "$ROOT/xgsrc"
+            swift build -c release 2>&1 | tail -5
+            GEN="$ROOT/xgsrc/.build/release/xcodegen"
+          fi
+
+          test -x "$GEN"
+          echo "XCODEGEN=$GEN" >> "$GITHUB_ENV"
+          "$GEN" --version
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          set -euo pipefail
+          "$XCODEGEN" generate --spec project.yml
+          ls -la NetSpeedIsland.xcodeproj
 
       - name: Build (unsigned)
         run: |
