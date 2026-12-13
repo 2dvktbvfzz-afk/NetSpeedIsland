@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var bridge = SpeedBridge()
+    @ObservedObject var bridge: SpeedBridge
 
     var body: some View {
         ZStack {
@@ -117,5 +117,5 @@ extension Color {
 }
 
 #Preview {
-    ContentView()
+    ContentView(bridge: SpeedBridge())
 }
